@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cassa Ufficio</title>
+<style>
+  /* ── CONFIG SUPABASE ── Inserisci i tuoi valori dopo il setup */
+  /* Vedi istruzioni in fondo alla pagina */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --border: #e5e3dc;
+    --border-strong: #ccc9bf;
+    --text: #1a1917;
+    --text-muted: #6b6860;
+    --text-faint: #9e9b93;
+    --accent: #1a1917;
+    --red: #c0392b;
+    --red-bg: #fdf2f1;
+    --red-border: #f5c6c2;
+    --green: #2d6a4f;
+    --green-bg: #f0f7f4;
+    --green-border: #a8d5be;
+    --blue: #1a56a0;
+    --blue-bg: #eef4fb;
+    --purple-bg: #f3f0fb;
+    --purple: #4a3a9a;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+  }
+
+  body {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* Header */
+  .site-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .site-header h1 {
+    font-size: 17px;
+    font-weight: normal;
+    letter-spacing: 0.01em;
+    color: var(--text);
+  }
+  .site-header h1 span { color: var(--text-muted); font-size: 13px; margin-left: 10px; }
+  .saldo-header { text-align: right; }
+  .saldo-header .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint); font-family: system-ui, sans-serif; }
+  .saldo-header .amount { font-size: 20px; font-weight: normal; color: var(--text); }
+  .saldo-header .amount.neg { color: var(--red); }
+  .conn-status { display: flex; align-items: center; gap: 6px; font-size: 12px; font-family: system-ui, sans-serif; color: var(--text-faint); }
+  .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: #ccc; }
+  .conn-dot.ok { background: #2d6a4f; }
+  .conn-dot.err { background: var(--red); }
+
+  /* Setup banner */
+  .setup-banner {
+    background: #fffbeb;
+    border: 1px solid #f6d860;
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem auto;
+    max-width: 860px;
+    font-family: system-ui, sans-serif;
+    font-size: 14px;
+  }
+  .setup-banner h2 { font-size: 15px; margin-bottom: 10px; color: #7a5800; }
+  .setup-banner ol { padding-left: 1.4rem; color: #5a4000; line-height: 2; }
+  .setup-banner code { background: #fff3c4; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+  .setup-banner .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .setup-banner input { width: 100%; padding: 7px 10px; border: 1px solid #d4b800; border-radius: var(--radius-sm); font-size: 13px; font-family: monospace; background: #fffdf0; }
+  .setup-banner button { margin-top: 10px; padding: 8px 20px; background: #7a5800; color: #fff; border: none; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
+  .setup-banner button:hover { background: #5a4000; }
+
+  /* Layout */
+  .container { max-width: 860px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+  .tab { padding: 10px 18px; font-size: 14px; cursor: pointer; border: none; background: none; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: system-ui, sans-serif; transition: color 0.15s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); }
+
+  /* Card */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1rem; box-shadow: var(--shadow); }
+  .card-title { font-size: 14px; color: var(--text-muted); margin-bottom: 1rem; font-family: system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* Tipo toggle */
+  .tipo-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1.25rem; }
+  .tipo-btn {
+    padding: 14px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 15px;
+    font-family: system-ui, sans-serif;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .tipo-btn svg { width: 18px; height: 18px; }
+  .tipo-btn.active-uscita { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+  .tipo-btn.active-entrata { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+
+  /* Form */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; color: var(--text-muted); font-family: system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.05em; }
+  input[type=text], input[type=number], input[type=date], input[type=month], input[type=email], select, textarea {
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--surface);
+    color: var(--text);
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--border-strong); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* Upload */
+  .upload-zone {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    text-align: center;
+    cursor: pointer;
+    color: var(--text-faint);
+    font-size: 13px;
+    font-family: system-ui, sans-serif;
+    position: relative;
+    transition: background 0.15s;
+  }
+  .upload-zone:hover { background: var(--bg); }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-zone svg { width: 22px; height: 22px; display: block; margin: 0 auto 6px; opacity: 0.4; }
+  .upload-preview { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg); border-radius: var(--radius-sm); margin-top: 8px; }
+  .upload-preview img { height: 40px; width: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
+  .upload-preview span { font-size: 13px; color: var(--text-muted); font-family: system-ui, sans-serif; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .remove-btn { background: none; border: none; cursor: pointer; color: var(--text-faint); font-size: 18px; line-height: 1; padding: 0 2px; }
+  .remove-btn:hover { color: var(--red); }
+
+  /* Buttons */
+  .btn { padding: 9px 18px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; font-family: system-ui, sans-serif; transition: all 0.15s; border: 1px solid transparent; }
+  .btn-primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary { background: none; color: var(--text-muted); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--bg); }
+  .btn-danger-sm { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 9px; font-size: 12px; cursor: pointer; color: var(--red); font-family: system-ui, sans-serif; }
+  .btn-danger-sm:hover { background: var(--red-bg); border-color: var(--red-border); }
+  .btn-sm { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 9px; font-size: 12px; cursor: pointer; color: var(--text-muted); font-family: system-ui, sans-serif; }
+  .btn-sm:hover { background: var(--bg); }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1rem; }
+
+  /* Stats */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; box-shadow: var(--shadow); }
+  .stat .s-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); font-family: system-ui, sans-serif; }
+  .stat .s-val { font-size: 20px; margin-top: 4px; color: var(--text); }
+  .stat .s-val.red { color: var(--red); }
+  .stat .s-val.green { color: var(--green); }
+
+  /* Filtri */
+  .filtri { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+  .filtri label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text-muted); }
+  .filtri select, .filtri input { max-width: 160px; font-size: 13px; }
+
+  /* Lista movimenti */
+  .movimenti-list { display: flex; flex-direction: column; gap: 8px; }
+  .mov-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.15s;
+  }
+  .mov-item:hover { border-color: var(--border-strong); }
+  .mov-icon {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .mov-icon svg { width: 16px; height: 16px; }
+  .icon-out { background: var(--red-bg); color: var(--red); }
+  .icon-in { background: var(--green-bg); color: var(--green); }
+  .mov-body { flex: 1; min-width: 0; }
+  .mov-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .mov-desc { font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mov-amount { font-size: 15px; font-family: system-ui, sans-serif; flex-shrink: 0; }
+  .amount-out { color: var(--red); }
+  .amount-in { color: var(--green); }
+  .mov-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; align-items: center; }
+  .mov-date { font-size: 12px; color: var(--text-faint); font-family: system-ui, sans-serif; }
+  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-family: system-ui, sans-serif; }
+  .badge-p { background: var(--blue-bg); color: var(--blue); }
+  .badge-c { background: var(--purple-bg); color: var(--purple); }
+  .thumb { height: 28px; width: 28px; object-fit: cover; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); }
+  .mov-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 4rem 0; color: var(--text-faint); font-family: system-ui, sans-serif; font-size: 14px; }
+  .empty svg { width: 40px; height: 40px; display: block; margin: 0 auto 12px; opacity: 0.3; }
+
+  /* Modal */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal-box { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; max-width: 420px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+  .modal-box img { width: 100%; border-radius: var(--radius-sm); margin-top: 1rem; max-height: 60vh; object-fit: contain; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--text); color: #fff;
+    padding: 10px 18px; border-radius: var(--radius-sm);
+    font-size: 14px; font-family: system-ui, sans-serif;
+    display: none; z-index: 300; opacity: 1;
+    transition: opacity 0.3s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+
+  /* Spinner */
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-group.full { grid-column: 1; }
+    .site-header { padding: 0 1rem; }
+    .container { padding: 1rem 1rem 3rem; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <h1>Cassa Ufficio <span id="data-oggi"></span></h1>
+  <div style="display:flex; align-items:center; gap:1.5rem;">
+    <div class="conn-status"><div class="conn-dot" id="conn-dot"></div><span id="conn-label">Connessione...</span></div>
+    <div class="saldo-header">
+      <div class="label">Saldo</div>
+      <div class="amount" id="saldo-hdr">CHF –</div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- SETUP BANNER -->
+  <div class="setup-banner" id="setup-banner">
+    <h2>⚙️ Configurazione iniziale — Supabase</h2>
+    <ol>
+      <li>Vai su <strong>supabase.com</strong> → crea un account gratuito → nuovo progetto</li>
+      <li>In <strong>SQL Editor</strong> esegui questa query per creare la tabella:<br>
+        <code>CREATE TABLE movimenti (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, tipo text, importo numeric, data date, persona text, categoria text, descrizione text, scontrino_url text, created_at timestamptz DEFAULT now());</code>
+      </li>
+      <li>Vai su <strong>Settings → API</strong> e copia i valori qui sotto:</li>
+    </ol>
+    <div class="fields">
+      <div>
+        <label style="font-size:12px; color:#7a5800; display:block; margin-bottom:4px;">Project URL</label>
+        <input type="text" id="cfg-url" placeholder="https://xxxx.supabase.co">
+      </div>
+      <div>
+        <label style="font-size:12px; color:#7a5800; display:block; margin-bottom:4px;">Anon Key (public)</label>
+        <input type="text" id="cfg-key" placeholder="eyJhbGci...">
+      </div>
+    </div>
+    <br>
+    <label style="font-size:12px; color:#7a5800; display:block; margin-bottom:4px;">Saldo iniziale cassa (CHF)</label>
+    <input type="number" id="cfg-saldo" placeholder="500.00" step="0.01" style="max-width:180px;">
+    <br>
+    <button onclick="salvaConfig()">✓ Salva e connetti</button>
+    <p style="margin-top:10px; color:#7a5800; font-size:12px;">Questi dati vengono salvati solo nel tuo browser. Condividi questo file HTML con i colleghi: ognuno dovrà inserire le stesse credenziali Supabase una sola volta.</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('nuovo')">Nuovo movimento</button>
+    <button class="tab" onclick="switchTab('movimenti')">Movimenti</button>
+    <button class="tab" onclick="switchTab('riepilogo')">Riepilogo</button>
+    <button class="tab" onclick="switchTab('impostazioni')">Impostazioni</button>
+  </div>
+
+  <!-- NUOVO -->
+  <div class="panel active" id="panel-nuovo">
+    <div class="card">
+      <div class="tipo-toggle">
+        <button class="tipo-btn active-uscita" id="btn-uscita" onclick="setTipo('uscita')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><polyline points="8 12 12 16 16 12" transform="rotate(180 12 12)"/></svg>
+          Uscita
+        </button>
+        <button class="tipo-btn" id="btn-entrata" onclick="setTipo('entrata')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="8"/><polyline points="8 12 12 8 16 12"/></svg>
+          Entrata
+        </button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="f-importo">Importo (CHF)</label>
+          <input type="number" id="f-importo" placeholder="0.00" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label for="f-data">Data</label>
+          <input type="date" id="f-data">
+        </div>
+        <div class="form-group">
+          <label for="f-persona">Persona</label>
+          <select id="f-persona">
+            <option value="">Seleziona...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-cat">Categoria</label>
+          <select id="f-cat">
+            <option value="">Seleziona...</option>
+            <option>Cancelleria</option>
+            <option>Trasporti</option>
+            <option>Pranzo / Cena</option>
+            <option>Forniture ufficio</option>
+            <option>Posta / Spedizioni</option>
+            <option>Rimborso</option>
+            <option>Altro</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label for="f-desc">Descrizione</label>
+          <textarea id="f-desc" placeholder="Descrivi il motivo del movimento..."></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Scontrino / Ricevuta (opzionale)</label>
+          <div class="upload-zone" id="upload-zone">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            Clicca o trascina la foto dello scontrino
+            <input type="file" id="f-scontrino" accept="image/*,.pdf" onchange="handleFile(this)">
+          </div>
+          <div class="upload-preview" id="upload-preview" style="display:none;">
+            <img id="prev-img" src="" alt="">
+            <span id="prev-name"></span>
+            <button class="remove-btn" onclick="removeFile()" aria-label="Rimuovi">×</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-secondary" onclick="resetForm()">Annulla</button>
+        <button class="btn btn-primary" id="btn-salva" onclick="salvaMovimento()">Salva movimento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOVIMENTI -->
+  <div class="panel" id="panel-movimenti">
+    <div class="filtri">
+      <label>Filtra:</label>
+      <select id="fl-tipo" onchange="renderMovimenti()">
+        <option value="">Tutti i tipi</option>
+        <option value="uscita">Uscite</option>
+        <option value="entrata">Entrate</option>
+      </select>
+      <select id="fl-persona" onchange="renderMovimenti()">
+        <option value="">Tutte le persone</option>
+      </select>
+      <select id="fl-cat" onchange="renderMovimenti()">
+        <option value="">Tutte le categorie</option>
+      </select>
+      <input type="month" id="fl-mese" onchange="renderMovimenti()">
+    </div>
+    <div class="movimenti-list" id="movimenti-list">
+      <div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Nessun movimento</div>
+    </div>
+  </div>
+
+  <!-- RIEPILOGO -->
+  <div class="panel" id="panel-riepilogo">
+    <div class="stats-row" id="stats-row"></div>
+    <p style="font-size:13px; color:var(--text-muted); font-family:system-ui,sans-serif; margin-bottom:10px;">Ultimi 10 movimenti</p>
+    <div class="movimenti-list" id="mov-recenti"></div>
+  </div>
+
+  <!-- IMPOSTAZIONI -->
+  <div class="panel" id="panel-impostazioni">
+    <div class="card">
+      <div class="card-title">Saldo iniziale</div>
+      <div style="display:flex; gap:10px; align-items:flex-end;">
+        <div class="form-group">
+          <label for="s-saldo">Importo (CHF)</label>
+          <input type="number" id="s-saldo" step="0.01" style="max-width:180px;">
+        </div>
+        <button class="btn btn-primary" onclick="salvaSaldoIniziale()">Salva</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Persone</div>
+      <div id="persone-chips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="nuova-persona" placeholder="Nome..." style="max-width:200px;">
+        <button class="btn btn-primary" onclick="aggiungiPersona()">+ Aggiungi</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Esporta</div>
+      <p style="font-size:13px; color:var(--text-muted); font-family:system-ui,sans-serif; margin-bottom:12px;">Scarica tutti i movimenti in CSV</p>
+      <button class="btn btn-secondary" onclick="esportaCSV()">⬇ Esporta CSV</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal immagine -->
+<div class="modal-bg" id="modal-img-bg">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:15px;">Scontrino</span>
+      <button class="btn-sm" onclick="closeModal()">✕ Chiudi</button>
+    </div>
+    <img id="modal-img-el" src="" alt="scontrino">
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════
+//  CONFIG & STATE
+// ════════════════════════════════════
+let SUPABASE_URL = 'https://skvpvtggujnqqcxcegpv.supabase.co', SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNrdnB2dGdndWpucXFjeGNlZ3B2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxMDg4MjUsImV4cCI6MjA5NDY4NDgyNX0.cHF6DnBqFlQkhkO9kZa0p0lmlTxXyZ1nmvhF6Nwb8vA';
+let movimenti = [], persone = [], saldoIniziale = 0;
+let tipoCorrente = 'uscita', fileCorrente = null, editId = null;
+
+function cfg(key, val) {
+  if (val !== undefined) localStorage.setItem('cassa_' + key, val);
+  return localStorage.getItem('cassa_' + key) || '';
+}
+
+// ════════════════════════════════════
+//  SUPABASE API
+// ════════════════════════════════════
+async function sbFetch(path, method = 'GET', body = null, extra = {}) {
+  const opts = {
+    method,
+    headers: {
+      'apikey': SUPABASE_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation',
+      ...extra
+    }
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + path, opts);
+  if (!r.ok) throw new Error(await r.text());
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : [];
+}
+
+async function caricaMovimenti() {
+  movimenti = await sbFetch('movimenti?order=data.desc,created_at.desc&select=*');
+}
+
+async function inserisciMovimento(m) {
+  return await sbFetch('movimenti', 'POST', m);
+}
+
+async function aggiornaMovimento(id, m) {
+  return await sbFetch('movimenti?id=eq.' + id, 'PATCH', m);
+}
+
+async function eliminaMovimentoDB(id) {
+  await sbFetch('movimenti?id=eq.' + id, 'DELETE', null, {'Prefer': ''});
+}
+
+// ════════════════════════════════════
+//  INIT
+// ════════════════════════════════════
+async function init() {
+  saldoIniziale = parseFloat(cfg('saldo_iniziale')) || 0;
+  persone = cfg('persone') ? JSON.parse(cfg('persone')) : [];
+
+  document.getElementById('data-oggi').textContent =
+    new Date().toLocaleDateString('it-CH', {day:'2-digit', month:'long', year:'numeric'});
+  document.getElementById('f-data').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('fl-mese').value = new Date().toISOString().slice(0, 7);
+  document.getElementById('s-saldo').value = saldoIniziale.toFixed(2);
+
+  document.getElementById('setup-banner').style.display = 'none';
+
+  try {
+    setConn(null, 'Connessione...');
+    await caricaMovimenti();
+    setConn(true, 'Connesso');
+    populateAll();
+    aggiornaSaldo();
+    renderMovimenti();
+    renderRiepilogo();
+    renderPersone();
+  } catch(e) {
+    setConn(false, 'Errore connessione');
+    toast('Errore: ' + e.message);
+  }
+}
+
+function setConn(ok, label) {
+  const dot = document.getElementById('conn-dot');
+  document.getElementById('conn-label').textContent = label;
+  dot.className = 'conn-dot' + (ok === true ? ' ok' : ok === false ? ' err' : '');
+}
+
+// ════════════════════════════════════
+//  CONFIG SETUP
+// ════════════════════════════════════
+function salvaConfig() {
+  const url = document.getElementById('cfg-url').value.trim().replace(/\/$/, '');
+  const key = document.getElementById('cfg-key').value.trim();
+  const saldo = parseFloat(document.getElementById('cfg-saldo').value) || 0;
+  if (!url || !key) { toast('Inserisci URL e chiave API'); return; }
+  cfg('url', url); cfg('key', key); cfg('saldo_iniziale', saldo);
+  init();
+}
+
+function resetConfig() {
+  cfg('url', ''); cfg('key', '');
+  document.getElementById('setup-banner').style.display = 'block';
+  document.getElementById('cfg-url').value = SUPABASE_URL;
+  document.getElementById('cfg-key').value = SUPABASE_KEY;
+}
+
+// ════════════════════════════════════
+//  TABS
+// ════════════════════════════════════
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
+  const tabs = ['nuovo', 'movimenti', 'riepilogo', 'impostazioni'];
+  document.querySelectorAll('.tab')[tabs.indexOf(t)].classList.add('active');
+  document.getElementById('panel-' + t).classList.add('active');
+  if (t === 'movimenti') renderMovimenti();
+  if (t === 'riepilogo') renderRiepilogo();
+  if (t === 'impostazioni') renderPersone();
+}
+
+// ════════════════════════════════════
+//  SALDO
+// ════════════════════════════════════
+function chf(n) { return 'CHF ' + Number(n).toFixed(2); }
+
+function calcolaSaldo() {
+  return movimenti.reduce((acc, m) => m.tipo === 'entrata' ? acc + Number(m.importo) : acc - Number(m.importo), saldoIniziale);
+}
+
+function aggiornaSaldo() {
+  const s = calcolaSaldo();
+  const el = document.getElementById('saldo-hdr');
+  el.textContent = chf(s);
+  el.className = 'amount' + (s < 0 ? ' neg' : '');
+}
+
+// ════════════════════════════════════
+//  FORM
+// ════════════════════════════════════
+function setTipo(t) {
+  tipoCorrente = t;
+  document.getElementById('btn-uscita').className = 'tipo-btn' + (t === 'uscita' ? ' active-uscita' : '');
+  document.getElementById('btn-entrata').className = 'tipo-btn' + (t === 'entrata' ? ' active-entrata' : '');
+}
+
+function handleFile(input) {
+  const file = input.files[0]; if (!file) return;
+  if (file.size > 3 * 1024 * 1024) { toast('File troppo grande (max 3 MB)'); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    fileCorrente = { name: file.name, data: e.target.result, type: file.type };
+    document.getElementById('upload-preview').style.display = 'flex';
+    const img = document.getElementById('prev-img');
+    if (file.type.startsWith('image/')) { img.src = e.target.result; img.style.display = 'block'; }
+    else img.style.display = 'none';
+    document.getElementById('prev-name').textContent = file.name;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeFile() {
+  fileCorrente = null;
+  document.getElementById('f-scontrino').value = '';
+  document.getElementById('upload-preview').style.display = 'none';
+}
+
+async function salvaMovimento() {
+  const importo = parseFloat(document.getElementById('f-importo').value);
+  const data = document.getElementById('f-data').value;
+  const persona = document.getElementById('f-persona').value;
+  const desc = document.getElementById('f-desc').value.trim();
+  if (!importo || importo <= 0) { toast('Importo non valido'); return; }
+  if (!data) { toast('Seleziona una data'); return; }
+  if (!persona) { toast('Seleziona una persona'); return; }
+  if (!desc) { toast('Aggiungi una descrizione'); return; }
+
+  const btn = document.getElementById('btn-salva');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Salvataggio...';
+
+  const payload = {
+    tipo: tipoCorrente, importo, data, persona,
+    categoria: document.getElementById('f-cat').value,
+    descrizione: desc,
+    scontrino_url: fileCorrente ? fileCorrente.data : null
+  };
+
+  try {
+    if (editId) {
+      await aggiornaMovimento(editId, payload);
+      editId = null;
+    } else {
+      await inserisciMovimento(payload);
+    }
+    await caricaMovimenti();
+    aggiornaSaldo();
+    populateAll();
+    renderMovimenti();
+    renderRiepilogo();
+    resetForm();
+    toast(tipoCorrente === 'uscita' ? 'Uscita registrata ✓' : 'Entrata registrata ✓');
+    switchTab('movimenti');
+  } catch(e) {
+    toast('Errore: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = 'Salva movimento';
+  }
+}
+
+function resetForm() {
+  document.getElementById('f-importo').value = '';
+  document.getElementById('f-data').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('f-persona').value = '';
+  document.getElementById('f-cat').value = '';
+  document.getElementById('f-desc').value = '';
+  removeFile(); setTipo('uscita'); editId = null;
+}
+
+// ════════════════════════════════════
+//  RENDER LISTA
+// ════════════════════════════════════
+function movHTML(m) {
+  const isU = m.tipo === 'uscita';
+  const dateStr = new Date(m.data + 'T00:00:00').toLocaleDateString('it-CH', {day:'2-digit', month:'short', year:'numeric'});
+  const thumb = m.scontrino_url && m.scontrino_url.startsWith('data:image')
+    ? `<img src="${m.scontrino_url}" class="thumb" onclick="viewImg('${m.id}')" alt="scontrino" title="Visualizza scontrino">`
+    : m.scontrino_url ? `<span class="badge" style="background:var(--bg);">📄 File</span>` : '';
+  return `<div class="mov-item" id="mitem-${m.id}">
+    <div class="mov-icon ${isU ? 'icon-out' : 'icon-in'}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        ${isU ? '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>' : '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>'}
+      </svg>
+    </div>
+    <div class="mov-body">
+      <div class="mov-top">
+        <span class="mov-desc">${esc(m.descrizione)}</span>
+        <span class="mov-amount ${isU ? 'amount-out' : 'amount-in'}">${isU ? '−' : '+'}${chf(m.importo)}</span>
+      </div>
+      <div class="mov-meta">
+        <span class="mov-date">${dateStr}</span>
+        ${m.persona ? `<span class="badge badge-p">${esc(m.persona)}</span>` : ''}
+        ${m.categoria ? `<span class="badge badge-c">${esc(m.categoria)}</span>` : ''}
+        ${thumb}
+      </div>
+    </div>
+    <div class="mov-actions">
+      <button class="btn-sm" onclick="modificaMov('${m.id}')">✎</button>
+      <button class="btn-danger-sm" onclick="eliminaMov('${m.id}')">✕</button>
+    </div>
+  </div>`;
+}
+
+function renderMovimenti() {
+  const tipo = document.getElementById('fl-tipo').value;
+  const persona = document.getElementById('fl-persona').value;
+  const cat = document.getElementById('fl-cat').value;
+  const mese = document.getElementById('fl-mese').value;
+  const filtered = movimenti.filter(m =>
+    (!tipo || m.tipo === tipo) &&
+    (!persona || m.persona === persona) &&
+    (!cat || m.categoria === cat) &&
+    (!mese || (m.data || '').startsWith(mese))
+  );
+  const c = document.getElementById('movimenti-list');
+  c.innerHTML = filtered.length ? filtered.map(movHTML).join('') :
+    '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Nessun movimento trovato</div>';
+}
+
+async function modificaMov(id) {
+  const m = movimenti.find(x => x.id === id); if (!m) return;
+  switchTab('nuovo'); editId = id; setTipo(m.tipo);
+  document.getElementById('f-importo').value = m.importo;
+  document.getElementById('f-data').value = m.data;
+  document.getElementById('f-persona').value = m.persona || '';
+  document.getElementById('f-cat').value = m.categoria || '';
+  document.getElementById('f-desc').value = m.descrizione || '';
+  if (m.scontrino_url) {
+    fileCorrente = { data: m.scontrino_url, name: 'scontrino', type: m.scontrino_url.startsWith('data:image') ? 'image/jpeg' : 'application/pdf' };
+    document.getElementById('upload-preview').style.display = 'flex';
+    const img = document.getElementById('prev-img');
+    if (m.scontrino_url.startsWith('data:image')) { img.src = m.scontrino_url; img.style.display = 'block'; }
+    else img.style.display = 'none';
+    document.getElementById('prev-name').textContent = 'Scontrino allegato';
+  }
+}
+
+async function eliminaMov(id) {
+  if (!confirm('Eliminare questo movimento?')) return;
+  try {
+    await eliminaMovimentoDB(id);
+    movimenti = movimenti.filter(m => m.id !== id);
+    aggiornaSaldo(); renderMovimenti(); renderRiepilogo();
+    toast('Movimento eliminato');
+  } catch(e) { toast('Errore: ' + e.message); }
+}
+
+function viewImg(id) {
+  const m = movimenti.find(x => x.id === id); if (!m || !m.scontrino_url) return;
+  document.getElementById('modal-img-el').src = m.scontrino_url;
+  document.getElementById('modal-img-bg').classList.add('open');
+}
+function closeModal() { document.getElementById('modal-img-bg').classList.remove('open'); }
+document.getElementById('modal-img-bg').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+// ════════════════════════════════════
+//  RIEPILOGO
+// ════════════════════════════════════
+function renderRiepilogo() {
+  const s = calcolaSaldo();
+  const totU = movimenti.filter(m => m.tipo === 'uscita').reduce((a, m) => a + Number(m.importo), 0);
+  const totE = movimenti.filter(m => m.tipo === 'entrata').reduce((a, m) => a + Number(m.importo), 0);
+  const mese = new Date().toISOString().slice(0, 7);
+  const meseU = movimenti.filter(m => m.tipo === 'uscita' && (m.data||'').startsWith(mese)).reduce((a, m) => a + Number(m.importo), 0);
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat"><div class="s-label">Saldo cassa</div><div class="s-val ${s < 0 ? 'red' : ''}">${chf(s)}</div></div>
+    <div class="stat"><div class="s-label">Totale uscite</div><div class="s-val red">${chf(totU)}</div></div>
+    <div class="stat"><div class="s-label">Totale entrate</div><div class="s-val green">${chf(totE)}</div></div>
+    <div class="stat"><div class="s-label">Uscite questo mese</div><div class="s-val">${chf(meseU)}</div></div>
+    <div class="stat"><div class="s-label">Movimenti</div><div class="s-val">${movimenti.length}</div></div>`;
+  const recenti = movimenti.slice(0, 10);
+  document.getElementById('mov-recenti').innerHTML = recenti.length ? recenti.map(movHTML).join('') :
+    '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Nessun movimento</div>';
+}
+
+// ════════════════════════════════════
+//  PERSONE
+// ════════════════════════════════════
+function populateAll() {
+  ['f-persona', 'fl-persona'].forEach(id => {
+    const sel = document.getElementById(id), val = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    persone.forEach(p => sel.add(new Option(p, p)));
+    sel.value = val;
+  });
+  const cs = document.getElementById('fl-cat');
+  const cats = [...new Set(movimenti.map(m => m.categoria).filter(Boolean))];
+  while (cs.options.length > 1) cs.remove(1);
+  cats.forEach(c => cs.add(new Option(c, c)));
+}
+
+function renderPersone() {
+  document.getElementById('persone-chips').innerHTML = persone.map(p =>
+    `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;background:var(--bg);border:1px solid var(--border);border-radius:999px;font-size:13px;font-family:system-ui,sans-serif;">
+      ${esc(p)}
+      <button onclick="rimuoviPersona('${esc(p)}')" style="background:none;border:none;cursor:pointer;color:var(--text-faint);font-size:16px;line-height:1;padding:0;" aria-label="Rimuovi">×</button>
+    </span>`).join('');
+}
+
+function aggiungiPersona() {
+  const nome = document.getElementById('nuova-persona').value.trim();
+  if (!nome) { toast('Inserisci un nome'); return; }
+  if (persone.includes(nome)) { toast('Persona già presente'); return; }
+  persone.push(nome);
+  cfg('persone', JSON.stringify(persone));
+  document.getElementById('nuova-persona').value = '';
+  populateAll(); renderPersone(); toast('Persona aggiunta');
+}
+
+function rimuoviPersona(nome) {
+  persone = persone.filter(p => p !== nome);
+  cfg('persone', JSON.stringify(persone));
+  populateAll(); renderPersone();
+}
+
+// ════════════════════════════════════
+//  IMPOSTAZIONI
+// ════════════════════════════════════
+function salvaSaldoIniziale() {
+  saldoIniziale = parseFloat(document.getElementById('s-saldo').value) || 0;
+  cfg('saldo_iniziale', saldoIniziale.toString());
+  aggiornaSaldo(); renderRiepilogo(); toast('Saldo iniziale salvato');
+}
+
+function esportaCSV() {
+  const rows = movimenti.map(m =>
+    [m.data, m.tipo, Number(m.importo).toFixed(2), m.persona, m.categoria, '"' + (m.descrizione||'').replace(/"/g,'""') + '"'].join(',')
+  );
+  const csv = ['Data,Tipo,Importo CHF,Persona,Categoria,Descrizione', ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'}));
+  a.download = 'cassa_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+}
+
+// ════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastT;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block'; el.style.opacity = '1';
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 2800);
+}
+
+// ════════════════════════════════════
+//  START
+// ════════════════════════════════════
+init();
+</script>
+</body>
+</html>
